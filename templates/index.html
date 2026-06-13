@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Recipe Generator</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2d3150;
+    --accent: #ff6b35;
+    --accent2: #ffd166;
+    --green: #06d6a0;
+    --blue: #118ab2;
+    --red: #ef476f;
+    --text: #e8eaf6;
+    --muted: #7986cb;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  /* NAV */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 32px; height: 60px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; color: var(--accent); }
+  .logo span { font-size: 1.5rem; }
+  .nav-tabs { display: flex; gap: 4px; }
+  .nav-tab { padding: 6px 16px; border-radius: 8px; border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 0.9rem; transition: all .2s; }
+  .nav-tab.active, .nav-tab:hover { background: var(--surface2); color: var(--text); }
+  .nav-tab.active { color: var(--accent); }
+
+  /* LAYOUT */
+  .page { display: none; padding: 28px 32px; max-width: 1200px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* HERO */
+  .hero {
+    background: linear-gradient(135deg, #1a1d27 0%, #22263a 50%, #1a1d27 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 40px 36px 32px;
+    margin-bottom: 28px; position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; top: -60px; right: -60px;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(255,107,53,.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero h1 { font-size: 2rem; font-weight: 700; margin-bottom: 6px; }
+  .hero h1 em { color: var(--accent); font-style: normal; }
+  .hero p { color: var(--muted); margin-bottom: 24px; font-size: 1.05rem; }
+
+  /* SEARCH BAR */
+  .search-box { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .search-input-wrap { flex: 1; min-width: 260px; position: relative; }
+  .search-input-wrap input {
+    width: 100%; padding: 14px 16px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg);
+    color: var(--text); font-size: 1rem; outline: none; transition: border .2s;
+  }
+  .search-input-wrap input:focus { border-color: var(--accent); }
+  .search-input-wrap input::placeholder { color: var(--muted); }
+  .cat-select {
+    padding: 14px 16px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg);
+    color: var(--text); font-size: 0.95rem; outline: none; cursor: pointer;
+  }
+  .btn-search {
+    padding: 14px 28px; border-radius: 10px; border: none;
+    background: var(--accent); color: white; font-size: 1rem; font-weight: 600;
+    cursor: pointer; transition: all .2s; white-space: nowrap;
+  }
+  .btn-search:hover { background: #e85c28; transform: translateY(-1px); }
+  .btn-search:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  /* TAGS */
+  .tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .ingredient-tag {
+    padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface2); color: var(--muted);
+    transition: all .15s;
+  }
+  .ingredient-tag:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* STATS BAR */
+  .stats-bar { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; text-align: center;
+  }
+  .stat-num { font-size: 2rem; font-weight: 700; color: var(--accent); }
+  .stat-label { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+  /* RESULTS */
+  #results-section { margin-top: 28px; }
+  .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px,1fr)); gap: 18px; }
+
+  /* RECIPE CARD */
+  .recipe-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; cursor: pointer; transition: all .2s; position: relative;
+  }
+  .recipe-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 30px rgba(255,107,53,.15); }
+  .card-header { padding: 18px 18px 12px; }
+  .card-cat { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+  .card-name { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+  .card-meta { display: flex; gap: 12px; font-size: 0.8rem; color: var(--muted); }
+  .card-body { padding: 0 18px 18px; }
+  .match-bar-wrap { margin: 12px 0 8px; }
+  .match-bar-track { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .match-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 1s ease; }
+  .match-label { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chip { padding: 2px 9px; border-radius: 12px; font-size: 0.72rem; }
+  .chip.matched { background: rgba(6,214,160,.15); color: var(--green); border: 1px solid rgba(6,214,160,.3); }
+  .chip.missing { background: rgba(239,71,111,.1); color: var(--red); border: 1px solid rgba(239,71,111,.25); }
+  .card-footer { padding: 10px 18px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .badge { padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+  .badge.high { background: rgba(6,214,160,.15); color: var(--green); }
+  .badge.mid  { background: rgba(255,209,102,.15); color: var(--accent2); }
+  .badge.low  { background: rgba(239,71,111,.1); color: var(--red); }
+  .view-btn { font-size: 0.8rem; color: var(--accent); background: none; border: none; cursor: pointer; }
+
+  /* EMPTY / LOADING */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    z-index: 200; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    max-width: 620px; width: 100%; max-height: 90vh; overflow-y: auto;
+  }
+  .modal-head { padding: 24px 24px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; }
+  .modal-head h2 { font-size: 1.2rem; font-weight: 700; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 1.4rem; cursor: pointer; line-height: 1; }
+  .modal-body { padding: 20px 24px 24px; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .info-item { background: var(--surface2); border-radius: 8px; padding: 10px 12px; }
+  .info-item .label { font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
+  .info-item .val { font-size: 0.95rem; font-weight: 600; }
+  .section-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 8px; margin-top: 16px; }
+  .ing-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .steps ol { padding-left: 18px; }
+  .steps li { margin-bottom: 8px; font-size: 0.92rem; line-height: 1.5; color: var(--text); }
+
+  /* DASHBOARD */
+  .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 16px; margin-bottom: 24px; }
+  .dash-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .dash-card h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 14px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { font-size: 0.82rem; min-width: 90px; }
+  .bar-track { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .bar-val { font-size: 0.78rem; color: var(--muted); min-width: 28px; text-align: right; }
+  .history-list { list-style: none; }
+  .history-list li { padding: 8px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 0.85rem; }
+  .history-list li:last-child { border-bottom: none; }
+  .ts { color: var(--muted); font-size: 0.75rem; }
+
+  @media (max-width: 600px) {
+    .page { padding: 16px; }
+    .stats-bar { grid-template-columns: repeat(2,1fr); }
+    .results-grid { grid-template-columns: 1fr; }
+    nav { padding: 0 16px; }
+    .hero { padding: 24px 20px; }
+    .hero h1 { font-size: 1.4rem; }
+    .info-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo"><span>🍳</span> Smart Recipe Generator</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('home')">🏠 Home</button>
+    <button class="nav-tab" onclick="showPage('dashboard')">📊 Dashboard</button>
+    <button class="nav-tab" onclick="showPage('history')">🕓 History</button>
+  </div>
+</nav>
+
+<!-- HOME PAGE -->
+<div class="page active" id="page-home">
+  <div class="hero">
+    <h1>What's in your kitchen? <em>Let's cook.</em></h1>
+    <p>Enter ingredients you have — get smart recipe matches ranked by fit.</p>
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <input id="ingredient-input" type="text" placeholder="e.g. tomato, onion, egg, garlic..." />
+      </div>
+      <select class="cat-select" id="cat-select">
+        <option value="all">All Categories</option>
+        <option value="Breakfast">🌅 Breakfast</option>
+        <option value="Lunch">☀️ Lunch</option>
+        <option value="Dinner">🌙 Dinner</option>
+        <option value="Snacks">🍿 Snacks</option>
+      </select>
+      <button class="btn-search" id="search-btn" onclick="doSearch()">Find Recipes</button>
+    </div>
+    <div class="tag-row" id="popular-tags">
+      <span style="font-size:.8rem;color:var(--muted)">Popular:</span>
+      {% for ing, count in popular %}
+      <span class="ingredient-tag" onclick="addIngredient('{{ ing }}')">+ {{ ing }}</span>
+      {% endfor %}
+      {% if not popular %}
+      <span class="ingredient-tag" onclick="addIngredient('tomato')">+ tomato</span>
+      <span class="ingredient-tag" onclick="addIngredient('onion')">+ onion</span>
+      <span class="ingredient-tag" onclick="addIngredient('egg')">+ egg</span>
+      <span class="ingredient-tag" onclick="addIngredient('garlic')">+ garlic</span>
+      <span class="ingredient-tag" onclick="addIngredient('potato')">+ potato</span>
+      <span class="ingredient-tag" onclick="addIngredient('chicken')">+ chicken</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-num">{{ stats.total_recipes }}</div>
+      <div class="stat-label">Total Recipes</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ stats.categories | length }}</div>
+      <div class="stat-label">Categories</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ stats.cuisines }}</div>
+      <div class="stat-label">Cuisines</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="searches-today">—</div>
+      <div class="stat-label">Searches Done</div>
+    </div>
+  </div>
+
+  <div id="results-section">
+    <div class="empty-state">
+      <div class="icon">🥕</div>
+      <p>Enter your ingredients above to find matching recipes.</p>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD PAGE -->
+<div class="page" id="page-dashboard">
+  <h2 style="margin-bottom:20px">📊 Recipe Dashboard</h2>
+  <div class="dash-grid" id="dash-content">
+    <div class="dash-card"><div class="empty-state" style="padding:20px"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
+<!-- HISTORY PAGE -->
+<div class="page" id="page-history">
+  <h2 style="margin-bottom:20px">🕓 Search History</h2>
+  <div id="history-content">
+    <div class="empty-state"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <div>
+        <div id="modal-cat" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px"></div>
+        <h2 id="modal-name"></h2>
+      </div>
+      <button class="modal-close" onclick="document.getElementById('modal-overlay').classList.remove('open')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="label">⏱ Cooking Time</div><div class="val" id="modal-time"></div></div>
+        <div class="info-item"><div class="label">🔥 Calories</div><div class="val" id="modal-cals"></div></div>
+        <div class="info-item"><div class="label">🌍 Cuisine</div><div class="val" id="modal-cuisine"></div></div>
+        <div class="info-item"><div class="label">📊 Match Score</div><div class="val" id="modal-score"></div></div>
+      </div>
+      <div class="section-title">✅ Matched Ingredients</div>
+      <div class="ing-list" id="modal-matched"></div>
+      <div class="section-title">❌ Missing Ingredients</div>
+      <div class="ing-list" id="modal-missing"></div>
+      <div class="section-title">📋 All Ingredients</div>
+      <div id="modal-all-ing" style="font-size:.9rem;line-height:1.6;color:var(--muted)"></div>
+      <div class="section-title">👨‍🍳 Preparation Steps</div>
+      <div class="steps" id="modal-steps"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentResults = [];
+
+  // ─── Page switching ────────────────────────────────────
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    event.target.classList.add('active');
+    if (id === 'dashboard') loadDashboard();
+    if (id === 'history') loadHistory();
+  }
+
+  // ─── Ingredient tag click ──────────────────────────────
+  function addIngredient(ing) {
+    const input = document.getElementById('ingredient-input');
+    const val = input.value.trim();
+    const current = val ? val.split(',').map(s => s.trim().toLowerCase()) : [];
+    if (!current.includes(ing.toLowerCase())) {
+      input.value = current.length ? val + ', ' + ing : ing;
+    }
+    input.focus();
+  }
+
+  // ─── Search ───────────────────────────────────────────
+  async function doSearch() {
+    const query = document.getElementById('ingredient-input').value.trim();
+    const category = document.getElementById('cat-select').value;
+    if (!query) { alert('Please enter at least one ingredient.'); return; }
+
+    const btn = document.getElementById('search-btn');
+    btn.disabled = true;
+    btn.textContent = 'Searching...';
+
+    const section = document.getElementById('results-section');
+    section.innerHTML = '<div class="empty-state"><div class="spinner"></div><p style="margin-top:12px">Finding recipes...</p></div>';
+
+    try {
+      const res = await fetch('/search', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ ingredients: query, category })
+      });
+      const data = await res.json();
+      currentResults = data.results || [];
+      renderResults(data);
+      updateSearchCount();
+    } catch(e) {
+      section.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><p>Something went wrong. Please try again.</p></div>';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Find Recipes';
+    }
+  }
+
+  document.getElementById('ingredient-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  function renderResults(data) {
+    const section = document.getElementById('results-section');
+    if (!data.results || data.results.length === 0) {
+      section.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><p>No recipes found for <strong>${escHtml(data.query)}</strong>. Try different ingredients.</p></div>`;
+      return;
+    }
+
+    let html = `<div class="results-header">
+      <div><strong>${data.count}</strong> recipes found for <span style="color:var(--accent)">"${escHtml(data.query)}"</span></div>
+    </div>
+    <div class="results-grid">`;
+
+    data.results.forEach((r, i) => {
+      const badge = r.match_pct >= 70 ? 'high' : r.match_pct >= 40 ? 'mid' : 'low';
+      const badgeText = r.match_pct >= 70 ? 'Great Match' : r.match_pct >= 40 ? 'Good Match' : 'Partial Match';
+
+      html += `<div class="recipe-card" onclick="openModal(${i})">
+        <div class="card-header">
+          <div class="card-cat">${r.category} · ${r.cuisine}</div>
+          <div class="card-name">${escHtml(r.name)}</div>
+          <div class="card-meta">
+            <span>⏱ ${r.cooking_time} min</span>
+            <span>🔥 ${r.calories} kcal</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="match-bar-wrap">
+            <div class="match-label"><span>Ingredient Match</span><span>${r.match_pct}%</span></div>
+            <div class="match-bar-track"><div class="match-bar-fill" style="width:0%" data-w="${r.match_pct}"></div></div>
+          </div>
+          <div class="chips">
+            ${r.matched_ingredients.slice(0,4).map(m => `<span class="chip matched">✓ ${m}</span>`).join('')}
+            ${r.missing_ingredients.slice(0,3).map(m => `<span class="chip missing">✗ ${m}</span>`).join('')}
+            ${r.missing_ingredients.length > 3 ? `<span class="chip missing">+${r.missing_ingredients.length-3} more</span>` : ''}
+          </div>
+        </div>
+        <div class="card-footer">
+          <span class="badge ${badge}">${badgeText}</span>
+          <button class="view-btn">View Recipe →</button>
+        </div>
+      </div>`;
+    });
+
+    html += '</div>';
+    section.innerHTML = html;
+
+    // animate bars
+    requestAnimationFrame(() => {
+      document.querySelectorAll('.match-bar-fill').forEach(el => {
+        el.style.width = el.dataset.w + '%';
+      });
+    });
+  }
+
+  // ─── Modal ────────────────────────────────────────────
+  function openModal(idx) {
+    const r = currentResults[idx];
+    if (!r) return;
+
+    document.getElementById('modal-cat').textContent = r.category + ' · ' + r.cuisine;
+    document.getElementById('modal-name').textContent = r.name;
+    document.getElementById('modal-time').textContent = r.cooking_time + ' minutes';
+    document.getElementById('modal-cals').textContent = r.calories + ' kcal';
+    document.getElementById('modal-cuisine').textContent = r.cuisine;
+    document.getElementById('modal-score').textContent = r.match_pct + '% match';
+
+    document.getElementById('modal-matched').innerHTML = r.matched_ingredients.length
+      ? r.matched_ingredients.map(m => `<span class="chip matched" style="padding:4px 10px;font-size:.8rem">✓ ${m}</span>`).join('')
+      : '<span style="color:var(--muted);font-size:.85rem">None matched</span>';
+
+    document.getElementById('modal-missing').innerHTML = r.missing_ingredients.length
+      ? r.missing_ingredients.map(m => `<span class="chip missing" style="padding:4px 10px;font-size:.8rem">✗ ${m}</span>`).join('')
+      : '<span style="color:var(--green);font-size:.85rem">✓ You have everything!</span>';
+
+    document.getElementById('modal-all-ing').textContent = r.ingredients;
+
+    const steps = r.instructions ? r.instructions.split('. ').filter(s => s.trim()) : [];
+    document.getElementById('modal-steps').innerHTML = steps.length
+      ? `<ol>${steps.map(s => `<li>${s.trim()}.</li>`).join('')}</ol>`
+      : '<p style="color:var(--muted)">Instructions not available.</p>';
+
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+
+  function closeModal(e) {
+    if (e.target === document.getElementById('modal-overlay')) {
+      document.getElementById('modal-overlay').classList.remove('open');
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.getElementById('modal-overlay').classList.remove('open');
+  });
+
+  // ─── Dashboard ────────────────────────────────────────
+  async function loadDashboard() {
+    const el = document.getElementById('dash-content');
+    el.innerHTML = '<div style="padding:40px;text-align:center"><div class="spinner"></div></div>';
+    try {
+      const data = await (await fetch('/dashboard')).json();
+      const catColors = {'Breakfast':'var(--accent2)','Lunch':'var(--green)','Dinner':'var(--blue)','Snacks':'var(--accent)'};
+      const maxCat = Math.max(...Object.values(data.category_counts));
+      const maxIng = data.popular_ingredients.length ? data.popular_ingredients[0][1] : 1;
+
+      el.innerHTML = `
+        <div class="dash-card" style="grid-column:span 2">
+          <h3>Recipe Categories</h3>
+          ${Object.entries(data.category_counts).map(([cat,n]) => `
+            <div class="bar-row">
+              <div class="bar-label">${cat}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${(n/maxCat*100).toFixed(0)}%;background:${catColors[cat]||'var(--accent)'}"></div></div>
+              <div class="bar-val">${n}</div>
+            </div>`).join('')}
+        </div>
+        <div class="dash-card">
+          <h3>Overview</h3>
+          <div style="text-align:center;padding:10px 0">
+            <div class="stat-num">${data.total_recipes}</div><div class="stat-label" style="margin-bottom:16px">Total Recipes</div>
+            <div class="stat-num" style="font-size:1.6rem">${data.total_searches}</div><div class="stat-label">Total Searches</div>
+          </div>
+        </div>
+        <div class="dash-card" style="grid-column:span 2">
+          <h3>Most Searched Ingredients</h3>
+          ${data.popular_ingredients.length ? data.popular_ingredients.map(([ing,n]) => `
+            <div class="bar-row">
+              <div class="bar-label">${ing}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${(n/maxIng*100).toFixed(0)}%"></div></div>
+              <div class="bar-val">${n}</div>
+            </div>`).join('') : '<p style="color:var(--muted)">Search for recipes to see popular ingredients.</p>'}
+        </div>
+        <div class="dash-card" style="grid-column:span 2">
+          <h3>Recent Searches</h3>
+          ${data.history.length ? `<ul class="history-list">${data.history.map(h => `
+            <li>
+              <span>🔍 ${escHtml(h.query)} <span style="color:var(--muted);font-size:.78rem">(${h.count} results)</span></span>
+              <span class="ts">${h.timestamp}</span>
+            </li>`).join('')}</ul>`
+          : '<p style="color:var(--muted)">No searches yet.</p>'}
+        </div>`;
+    } catch(e) {
+      el.innerHTML = '<p style="color:var(--muted)">Failed to load dashboard.</p>';
+    }
+  }
+
+  // ─── History ──────────────────────────────────────────
+  async function loadHistory() {
+    const el = document.getElementById('history-content');
+    try {
+      const data = await (await fetch('/history')).json();
+      if (!data.length) {
+        el.innerHTML = '<div class="empty-state"><div class="icon">🕓</div><p>No search history yet. Start searching for recipes!</p></div>';
+        return;
+      }
+      el.innerHTML = `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="background:var(--surface2)">
+            <th style="padding:12px 16px;text-align:left;font-size:.8rem;color:var(--muted);font-weight:600">#</th>
+            <th style="padding:12px 16px;text-align:left;font-size:.8rem;color:var(--muted);font-weight:600">Ingredients Searched</th>
+            <th style="padding:12px 16px;text-align:center;font-size:.8rem;color:var(--muted);font-weight:600">Results</th>
+            <th style="padding:12px 16px;text-align:right;font-size:.8rem;color:var(--muted);font-weight:600">Time</th>
+          </tr></thead>
+          <tbody>
+            ${data.map((h,i) => `<tr style="border-top:1px solid var(--border)">
+              <td style="padding:10px 16px;color:var(--muted);font-size:.82rem">${i+1}</td>
+              <td style="padding:10px 16px;font-size:.88rem">${escHtml(h.query)}</td>
+              <td style="padding:10px 16px;text-align:center"><span class="badge ${h.count>0?'high':'low'}">${h.count} recipes</span></td>
+              <td style="padding:10px 16px;text-align:right;font-size:.78rem;color:var(--muted)">${h.timestamp}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    } catch(e) {
+      el.innerHTML = '<p style="color:var(--muted)">Failed to load history.</p>';
+    }
+  }
+
+  async function updateSearchCount() {
+    try {
+      const d = await (await fetch('/dashboard')).json();
+      document.getElementById('searches-today').textContent = d.total_searches;
+    } catch(e) {}
+  }
+
+  function escHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // init
+  updateSearchCount();
+</script>
+</body>
+</html>
